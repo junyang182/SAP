@@ -23,7 +23,6 @@ def load_bundle(model_path: str | Path = MODEL_PATH) -> Dict[str, Any]:
     return joblib.load(model_path)
 
 
-@st.cache_data(show_spinner=False)
 def build_template(bundle: Dict[str, Any]) -> pd.DataFrame:
     return pd.DataFrame([{k: bundle["defaults"][k] for k in bundle["feature_vars"]}])
 
@@ -33,86 +32,77 @@ def inject_css() -> None:
         """
         <style>
         .block-container {
-            padding-top: 2rem;
-            padding-bottom: 2rem;
-            max-width: 1180px;
+            max-width: 1160px;
+            padding-top: 1.6rem;
+            padding-bottom: 2.2rem;
         }
         .hero {
-            padding: 1.35rem 1.45rem;
-            border: 1px solid rgba(49, 51, 63, 0.12);
-            border-radius: 18px;
-            background: linear-gradient(135deg, rgba(37,99,235,0.05), rgba(16,185,129,0.05));
+            padding: 1.2rem 1.25rem;
+            border-radius: 20px;
+            border: 1px solid rgba(49, 51, 63, 0.10);
+            background: linear-gradient(135deg, rgba(37,99,235,0.06), rgba(16,185,129,0.06));
             margin-bottom: 1rem;
         }
         .hero h1 {
-            margin: 0 0 0.3rem 0;
-            font-size: 2rem;
-            line-height: 1.2;
+            margin: 0 0 0.35rem 0;
+            font-size: 1.95rem;
+            line-height: 1.15;
         }
         .hero p {
             margin: 0;
             color: rgba(49, 51, 63, 0.78);
             font-size: 0.98rem;
         }
-        .mini-card {
-            border: 1px solid rgba(49, 51, 63, 0.12);
-            border-radius: 16px;
-            padding: 0.9rem 1rem;
-            background: white;
-            min-height: 92px;
-        }
-        .mini-label {
-            color: rgba(49, 51, 63, 0.65);
-            font-size: 0.82rem;
-            margin-bottom: 0.35rem;
-        }
-        .mini-value {
-            font-size: 1.25rem;
-            font-weight: 700;
-            line-height: 1.15;
+        .subnote {
+            color: rgba(49, 51, 63, 0.72);
+            font-size: 0.93rem;
+            margin-top: 0.35rem;
         }
         .result-card {
-            border-radius: 18px;
-            padding: 1.1rem 1.2rem;
+            border-radius: 20px;
+            padding: 1.15rem 1.2rem;
             border: 1px solid rgba(49, 51, 63, 0.12);
-            background: #ffffff;
-            margin-bottom: 0.5rem;
+            background: white;
+            margin-top: 0.35rem;
+            margin-bottom: 0.35rem;
         }
-        .result-risk {
-            font-size: 2.2rem;
-            font-weight: 800;
-            line-height: 1.05;
-            margin: 0.15rem 0 0.35rem 0;
-        }
-        .result-subtle {
+        .result-label {
+            font-size: 0.9rem;
             color: rgba(49, 51, 63, 0.68);
+        }
+        .result-value {
+            font-size: 2.35rem;
+            font-weight: 800;
+            line-height: 1.08;
+            margin: 0.15rem 0 0.25rem 0;
+        }
+        .soft-card {
+            border-radius: 16px;
+            padding: 0.95rem 1rem;
+            border: 1px solid rgba(49, 51, 63, 0.10);
+            background: #ffffff;
+        }
+        .soft-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 0.35rem;
+        }
+        .soft-text {
+            color: rgba(49, 51, 63, 0.76);
             font-size: 0.92rem;
-        }
-        .status-pill {
-            display: inline-block;
-            padding: 0.35rem 0.7rem;
-            border-radius: 999px;
-            font-size: 0.82rem;
-            font-weight: 600;
-        }
-        .status-high {
-            background: rgba(239,68,68,0.12);
-            color: rgb(185, 28, 28);
-        }
-        .status-low {
-            background: rgba(16,185,129,0.14);
-            color: rgb(6, 95, 70);
-        }
-        .section-note {
-            color: rgba(49, 51, 63, 0.72);
-            font-size: 0.92rem;
+            line-height: 1.5;
         }
         .stTabs [data-baseweb="tab-list"] {
-            gap: 0.35rem;
+            gap: 0.4rem;
         }
         .stTabs [data-baseweb="tab"] {
             border-radius: 999px;
-            padding: 0.45rem 0.9rem;
+            padding: 0.45rem 0.95rem;
+        }
+        .stDownloadButton button,
+        .stButton button,
+        .stForm button {
+            border-radius: 12px !important;
         }
         </style>
         """,
@@ -122,7 +112,7 @@ def inject_css() -> None:
 
 def predict_proba_df(bundle: Dict[str, Any], df: pd.DataFrame) -> pd.Series:
     probs = bundle["pipeline"].predict_proba(df[bundle["feature_vars"]])[:, 1]
-    return pd.Series(probs, index=df.index, name="Predicted_Probability")
+    return pd.Series(probs, index=df.index, name="Estimated_Risk_Probability")
 
 
 def validate_and_prepare_input(df: pd.DataFrame, bundle: Dict[str, Any]) -> pd.DataFrame:
@@ -138,7 +128,7 @@ def validate_and_prepare_input(df: pd.DataFrame, bundle: Dict[str, Any]) -> pd.D
         allowed = set(bundle["category_levels"][col])
         bad = sorted(set(out[col].dropna().astype(int).unique()) - allowed)
         if bad:
-            raise ValueError(f"Column '{col}' has values not seen in training data: {bad}")
+            raise ValueError(f"Column '{col}' has values not supported by this tool: {bad}")
         out[col] = out[col].astype("Int64")
 
     for col in bundle["num_vars"]:
@@ -160,62 +150,31 @@ def to_download_bytes(df: pd.DataFrame, ext: str) -> bytes:
     return bio.getvalue()
 
 
-def metric_card(label: str, value: str, help_text: str | None = None) -> None:
-    help_html = f"<div class='result-subtle'>{help_text}</div>" if help_text else ""
-    st.markdown(
-        f"""
-        <div class="mini-card">
-          <div class="mini-label">{label}</div>
-          <div class="mini-value">{value}</div>
-          {help_html}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def hero_header(bundle: Dict[str, Any]) -> None:
-    metrics = bundle.get("training_metrics", {})
-    test = metrics.get("test", {})
+def hero_header() -> None:
     st.markdown(
         """
         <div class="hero">
-          <h1>SGBT Infection Risk Calculator</h1>
+          <h1>Infection Risk Calculator</h1>
           <p>
-            A web-based clinical decision-support tool for individualized infection risk estimation.
-            Enter predictor values for a single patient or upload a batch file to generate risk probabilities.
+            Enter patient predictor values to obtain an individualized estimated infection risk,
+            or upload a batch file for multiple records.
           </p>
+          <div class="subnote">
+            This online tool is intended to support risk estimation and clinical discussion. It should be interpreted together with clinical judgement.
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        metric_card("Predictors", str(len(bundle["feature_vars"])), "Structured clinical and laboratory inputs")
-    with c2:
-        metric_card("Classification threshold", f"{bundle['threshold']:.2f}", "Used only for binary classification")
-    with c3:
-        auc_text = f"{test.get('auc', float('nan')):.3f}" if test else "—"
-        metric_card("Internal test AUC", auc_text, "Validation summary from the exported model bundle")
 
-    st.info(
-        "This calculator is intended for risk estimation support. Predictions should be interpreted together with clinical judgement, data quality, and the model's intended-use population."
-    )
-
-
-def render_result(prob: float, threshold: float) -> None:
-    pred_class = int(prob >= threshold)
-    status_class = "status-high" if pred_class == 1 else "status-low"
-    status_text = "At or above threshold" if pred_class == 1 else "Below threshold"
-
+def render_result(prob: float) -> None:
     st.markdown(
         f"""
         <div class="result-card">
-          <div class="mini-label">Predicted infection risk</div>
-          <div class="result-risk">{prob:.1%}</div>
-          <div style="margin-bottom:0.55rem;"><span class="status-pill {status_class}">{status_text}</span></div>
-          <div class="result-subtle">Binary classification threshold: {threshold:.2f}</div>
+          <div class="result-label">Estimated infection risk</div>
+          <div class="result-value">{prob:.1%}</div>
+          <div class="subnote">Higher values indicate higher estimated risk.</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -224,9 +183,9 @@ def render_result(prob: float, threshold: float) -> None:
 
     c1, c2 = st.columns(2)
     with c1:
-        st.metric("Predicted probability", f"{prob:.3f}")
+        st.metric("Estimated probability", f"{prob:.3f}")
     with c2:
-        st.metric("Predicted class", str(pred_class))
+        st.metric("Estimated percentage", f"{prob * 100:.1f}%")
 
 
 def single_case_section(bundle: Dict[str, Any]) -> None:
@@ -234,10 +193,7 @@ def single_case_section(bundle: Dict[str, Any]) -> None:
     ranges = bundle["feature_ranges"]
 
     st.markdown("#### Single-patient estimation")
-    st.markdown(
-        "<div class='section-note'>Enter the predictor values below and submit once to obtain an individualized risk probability.</div>",
-        unsafe_allow_html=True,
-    )
+    st.caption("Fill in the predictor values below and click the button once to estimate risk.")
 
     with st.form("single_case_form"):
         with st.container(border=True):
@@ -248,7 +204,6 @@ def single_case_section(bundle: Dict[str, Any]) -> None:
                     "Subtype",
                     bundle["category_levels"]["Subtype"],
                     index=bundle["category_levels"]["Subtype"].index(defaults["Subtype"]),
-                    help="Use the same coding as in model development.",
                 )
                 adl = st.selectbox(
                     "ADL",
@@ -340,7 +295,7 @@ def single_case_section(bundle: Dict[str, Any]) -> None:
             }
         ])
         prob = float(predict_proba_df(bundle, row).iloc[0])
-        render_result(prob, bundle["threshold"])
+        render_result(prob)
 
         with st.expander("Review entered values"):
             st.dataframe(row, use_container_width=True, hide_index=True)
@@ -348,10 +303,7 @@ def single_case_section(bundle: Dict[str, Any]) -> None:
 
 def batch_section(bundle: Dict[str, Any]) -> None:
     st.markdown("#### Batch prediction")
-    st.markdown(
-        "<div class='section-note'>Upload a CSV or Excel file containing the required predictors. Extra columns are allowed and will be preserved in the output.</div>",
-        unsafe_allow_html=True,
-    )
+    st.caption("Upload a CSV or Excel file containing the required predictors. Extra columns can be included and will be retained in the output file.")
 
     template = build_template(bundle)
     c1, c2 = st.columns(2)
@@ -359,7 +311,7 @@ def batch_section(bundle: Dict[str, Any]) -> None:
         st.download_button(
             "Download CSV template",
             data=template.to_csv(index=False).encode("utf-8-sig"),
-            file_name="sgbt_input_template.csv",
+            file_name="risk_input_template.csv",
             mime="text/csv",
             use_container_width=True,
         )
@@ -367,7 +319,7 @@ def batch_section(bundle: Dict[str, Any]) -> None:
         st.download_button(
             "Download Excel template",
             data=to_download_bytes(template, "xlsx"),
-            file_name="sgbt_input_template.xlsx",
+            file_name="risk_input_template.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             use_container_width=True,
         )
@@ -385,18 +337,18 @@ def batch_section(bundle: Dict[str, Any]) -> None:
         prepared = validate_and_prepare_input(raw, bundle)
         probs = predict_proba_df(bundle, prepared)
         out = raw.copy()
-        out["Predicted_Probability"] = probs.values
-        out["Predicted_Class"] = (out["Predicted_Probability"] >= bundle["threshold"]).astype(int)
+        out["Estimated_Risk_Probability"] = probs.values
+        out["Estimated_Risk_Percent"] = (out["Estimated_Risk_Probability"] * 100).round(2)
 
         c1, c2, c3 = st.columns(3)
         with c1:
             st.metric("Rows processed", f"{len(out)}")
         with c2:
-            st.metric("Median predicted risk", f"{out['Predicted_Probability'].median():.1%}")
+            st.metric("Median estimated risk", f"{out['Estimated_Risk_Probability'].median():.1%}")
         with c3:
-            st.metric("Predicted positive", f"{int(out['Predicted_Class'].sum())}")
+            st.metric("Highest estimated risk", f"{out['Estimated_Risk_Probability'].max():.1%}")
 
-        st.success(f"Generated predictions for {len(out)} rows.")
+        st.success(f"Calculated risk estimates for {len(out)} records.")
         st.dataframe(out.head(20), use_container_width=True)
 
         d1, d2 = st.columns(2)
@@ -404,7 +356,7 @@ def batch_section(bundle: Dict[str, Any]) -> None:
             st.download_button(
                 "Download results (CSV)",
                 data=to_download_bytes(out, "csv"),
-                file_name="sgbt_predictions.csv",
+                file_name="risk_predictions.csv",
                 mime="text/csv",
                 use_container_width=True,
             )
@@ -412,7 +364,7 @@ def batch_section(bundle: Dict[str, Any]) -> None:
             st.download_button(
                 "Download results (Excel)",
                 data=to_download_bytes(out, "xlsx"),
-                file_name="sgbt_predictions.xlsx",
+                file_name="risk_predictions.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 use_container_width=True,
             )
@@ -424,54 +376,53 @@ def batch_section(bundle: Dict[str, Any]) -> None:
 def coding_table(bundle: Dict[str, Any]) -> pd.DataFrame:
     rows = []
     for col in bundle["cat_vars"]:
-        rows.append({"Variable": col, "Allowed coding": ", ".join(map(str, bundle["category_levels"][col]))})
+        rows.append({"Variable": col, "Accepted values": ", ".join(map(str, bundle["category_levels"][col]))})
     for col in bundle["num_vars"]:
         r = bundle["feature_ranges"][col]
         rows.append({
             "Variable": col,
-            "Allowed coding": f"numeric (development range: {r['min']} to {r['max']})",
+            "Accepted values": f"numeric (reference range in development set: {r['min']} to {r['max']})",
         })
     return pd.DataFrame(rows)
 
 
-def model_details_section(bundle: Dict[str, Any]) -> None:
-    metrics = bundle.get("training_metrics", {})
-    dev = metrics.get("development", {})
-    test = metrics.get("test", {})
+def info_section(bundle: Dict[str, Any]) -> None:
+    st.markdown("#### Input guide")
 
-    st.markdown("#### Model details")
-
-    c1, c2 = st.columns([1.2, 1])
+    c1, c2 = st.columns([1.15, 0.85])
     with c1:
         with st.container(border=True):
-            st.markdown("**Included predictors**")
+            st.markdown("**Required predictors**")
             st.write(", ".join(bundle["feature_vars"]))
-            st.markdown("**Required coding**")
+            st.markdown("**Accepted coding**")
             st.dataframe(coding_table(bundle), use_container_width=True, hide_index=True)
 
     with c2:
-        with st.container(border=True):
-            st.markdown("**Validation summary**")
-            st.metric("Internal test AUC", f"{test.get('auc', float('nan')):.3f}")
-            st.metric("Internal test accuracy", f"{test.get('accuracy', float('nan')):.3f}")
-            st.metric("Internal test log loss", f"{test.get('log_loss', float('nan')):.3f}")
-            st.caption(f"Best number of estimators: {bundle.get('best_n_estimators', '—')}")
-
-    with st.expander("Methodological notes"):
         st.markdown(
             """
-            - This web application loads a pre-trained model bundle and returns a predicted probability for the positive class.
-            - The binary class shown in the interface uses the stored classification threshold.
-            - Categorical predictors must use the same coding as the model development dataset.
-            - This tool is intended for decision support and research demonstration; it should not replace clinician review or external validation in the target setting.
+            <div class="soft-card">
+              <div class="soft-title">How to use this tool</div>
+              <div class="soft-text">
+                1. Enter one patient's predictor values in the first tab, or upload a batch file in the second tab.<br><br>
+                2. The tool returns an estimated infection risk probability for each record.<br><br>
+                3. Use the result as a decision-support reference together with clinical judgement.
+              </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown("<div style='height:0.75rem'></div>", unsafe_allow_html=True)
+        st.markdown(
             """
+            <div class="soft-card">
+              <div class="soft-title">Important note</div>
+              <div class="soft-text">
+                This application focuses on risk estimation. It does not display model-building details or internal validation statistics in the user-facing workflow.
+              </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-
-    with st.expander("Model defaults used in the input template"):
-        defaults_df = pd.DataFrame(
-            [{"Variable": k, "Default": v} for k, v in bundle["defaults"].items()]
-        )
-        st.dataframe(defaults_df, use_container_width=True, hide_index=True)
 
 
 def main() -> None:
@@ -482,15 +433,15 @@ def main() -> None:
         st.stop()
 
     bundle = load_bundle(MODEL_PATH)
-    hero_header(bundle)
+    hero_header()
 
-    tab1, tab2, tab3 = st.tabs(["Single patient", "Batch upload", "Model details"])
+    tab1, tab2, tab3 = st.tabs(["Single patient", "Batch upload", "Input guide"])
     with tab1:
         single_case_section(bundle)
     with tab2:
         batch_section(bundle)
     with tab3:
-        model_details_section(bundle)
+        info_section(bundle)
 
 
 if __name__ == "__main__":
