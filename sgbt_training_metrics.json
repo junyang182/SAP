@@ -1,0 +1,41 @@
+{
+  "development": {
+    "auc": 0.9659072198005043,
+    "log_loss": 0.19934395063085414,
+    "accuracy": 0.9273809523809524,
+    "threshold": 0.5,
+    "confusion_matrix": {
+      "tn": 654,
+      "fp": 13,
+      "fn": 48,
+      "tp": 125
+    },
+    "n": 840
+  },
+  "test": {
+    "auc": 0.8538939636500612,
+    "log_loss": 0.3462355911284209,
+    "accuracy": 0.8670360110803325,
+    "threshold": 0.5,
+    "confusion_matrix": {
+      "tn": 274,
+      "fp": 13,
+      "fn": 35,
+      "tp": 39
+    },
+    "n": 361
+  },
+  "best_n_estimators": 456,
+  "feature_vars": [
+    "Subtype",
+    "ADL",
+    "GCS",
+    "NIHSS",
+    "FIB",
+    "Ddimer",
+    "CRP",
+    "UA",
+    "TG",
+    "Hcy"
+  ]
+}
